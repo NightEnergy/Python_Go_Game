@@ -3,8 +3,8 @@
 from typing import Optional
 
 from PyQt6.QtWidgets import QWidget
-from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QBrush, QColor, QPainter, QPaintEvent, QPen
+from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
+from PyQt6.QtGui import QBrush, QColor, QPainter, QPaintEvent, QPen, QMouseEvent
 
 from src.engine.game_state import GameState
 from src.constants import BLACK, EMPTY, WHITE
@@ -12,6 +12,8 @@ from src.constants import BLACK, EMPTY, WHITE
 
 class BoardWidget(QWidget):
     """Widget responsible for drawing the board."""
+    
+    intersection_clicked = pyqtSignal(int, int)
 
     def __init__(
             self,
@@ -42,6 +44,25 @@ class BoardWidget(QWidget):
         y = origin_y + row * cell_size
         return x, y
 
+    def _pixel_to_grid(self, x: float, y:float) -> Optional[tuple[int, int]]:
+        """Convert coordinates to postition."""
+
+        board_size = self.state.board.size
+        origin_x, origin_y, cell_size = self._board_geometry()
+
+        col = round((x - origin_x) / cell_size)
+        row = round((y - origin_y) / cell_size)
+
+        if not (0 <= row < board_size and 0 <= col < board_size):
+            return None
+
+        snap_x, snap_y = self._grid_to_pixel(row, col)
+        distance = ((x - snap_x) ** 2 + (y - snap_y) ** 2) ** 0.5
+        if distance > cell_size * 0.45:
+            return None
+
+        return row, col
+
     def _star_points(self) -> list[tuple[int, int]]:
         """Return handicap stone coordinates."""
 
@@ -61,7 +82,18 @@ class BoardWidget(QWidget):
                     (15, 9), 
                     (15, 15)]
         return []
-        
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        """Check when the mouse is pressed."""
+
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+
+        pos = event.position()
+        coords = self._pixel_to_grid(pos.x(), pos.y())
+        if coords is not None:
+            self.intersection_clicked.emit(*coords)
+
     def update_state(self, state: GameState) -> None:
         """Replace the current game state."""
 
@@ -104,6 +136,17 @@ class BoardWidget(QWidget):
         for row, col in self._star_points():
             px, py = self._grid_to_pixel(row, col)
             painter.drawEllipse(QPointF(px, py), dot_radius, dot_radius)
+
+        # legal moves
+        painter.setBrush(QBrush(QColor(255, 255, 255)))
+        hint_radius = max(3.5, cell_size * 0.15)
+        for row in range(board_size):
+            for col in range(board_size):
+                if self.state.is_legal_move(row, col):
+                    px, py = self._grid_to_pixel(row, col)
+                    painter.drawEllipse(
+                        QPointF(px, py), hint_radius, hint_radius
+                    )
 
         # stones
         stone_radius = cell_size * 0.45

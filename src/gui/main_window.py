@@ -34,6 +34,9 @@ class MainWindow(QMainWindow):
         main_layout = QHBoxLayout(central)
 
         self.board_widget = BoardWidget(self.game.state)
+        self.board_widget.intersection_clicked.connect(
+            self._handle_intersection_click
+        )
         main_layout.addWidget(self.board_widget, stretch=3)
 
         side_panel = QVBoxLayout()
@@ -59,3 +62,14 @@ class MainWindow(QMainWindow):
         self.captures_label.setText(
             f"Captures - Black: {black_caps} | White {white_caps}"
         )
+
+    def _handle_intersection_click(self, row: int, col: int):
+        """Attempt to place stone on click."""
+
+        try:
+            self.game.play_move(row, col)
+        except (ValueError, RuntimeError):
+            return
+
+        self.board_widget.update_state(self.game.state)
+        self._refresh_labels()
