@@ -44,3 +44,8 @@ class Game:
             self.state = self.history[-1]
             return True
         return False
+
+    def history_exists(self) -> bool:
+        """Check if we have more than 1 state in history."""
+
+        return len(self.history) > 1

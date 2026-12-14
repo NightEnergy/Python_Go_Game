@@ -5,7 +5,8 @@ from PyQt6.QtWidgets import (
     QLabel,
     QMainWindow,
     QVBoxLayout,
-    QWidget
+    QWidget,
+    QPushButton
 )
 
 from src.constants import BLACK, WHITE
@@ -25,10 +26,6 @@ class MainWindow(QMainWindow):
 
         self.game = Game()
 
-        self.game.play_move(2, 2)
-        self.game.play_move(4, 4)
-        self.game.play_move(6, 6)
-
         central = QWidget()
         self.setCentralWidget(central)
         main_layout = QHBoxLayout(central)
@@ -44,6 +41,12 @@ class MainWindow(QMainWindow):
         self.captures_label = QLabel()
         side_panel.addWidget(self.turn_label)
         side_panel.addWidget(self.captures_label)
+        self.pass_button = QPushButton("Pass")
+        self.pass_button.clicked.connect(self._handle_pass)
+        side_panel.addWidget(self.pass_button)
+        self.undo_button = QPushButton("Undo")
+        self.undo_button.clicked.connect(self._handle_undo)
+        side_panel.addWidget(self.undo_button)
         side_panel.addStretch()
 
         main_layout.addLayout(side_panel, stretch=1)
@@ -63,12 +66,42 @@ class MainWindow(QMainWindow):
             f"Captures - Black: {black_caps} | White {white_caps}"
         )
 
+        if self.game.is_game_over():
+            self.turn_label.setText("Status: Game Over")
+            self.pass_button.setEnabled(False)
+            return
+        self.pass_button.setEnabled(True)
+
+        self.undo_button.setEnabled(False)
+        if self.game.history_exists():
+            self.undo_button.setEnabled(True)
+
     def _handle_intersection_click(self, row: int, col: int):
         """Attempt to place stone on click."""
 
         try:
             self.game.play_move(row, col)
         except (ValueError, RuntimeError):
+            return
+
+        self.board_widget.update_state(self.game.state)
+        self._refresh_labels()
+
+    def _handle_pass(self):
+        """Attempt to pass the turn."""
+
+        try:
+            self.game.pass_turn()
+        except RuntimeError:
+            return
+
+        self.board_widget.update_state(self.game.state)
+        self._refresh_labels()
+
+    def _handle_undo(self):
+        """Attempt to undo last move."""
+
+        if not self.game.undo():
             return
 
         self.board_widget.update_state(self.game.state)
