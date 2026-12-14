@@ -62,9 +62,9 @@ class Board:
         if self.grid[row][col] == EMPTY:
             return visited
         target_colour = self.grid[row][col]
-        return self.find_group_recursive(row, col, visited, target_colour)
+        return self._find_group_recursive(row, col, visited, target_colour)
 
-    def find_group_recursive(self, 
+    def _find_group_recursive(self, 
                              row: int, 
                              col: int, 
                              visited: set[tuple], 
@@ -76,7 +76,7 @@ class Board:
             if (n_row, n_col) not in visited:
                 if self.grid[n_row][n_col] == target_colour:
                     visited.update(
-                        self.find_group_recursive(n_row, 
+                        self._find_group_recursive(n_row, 
                                                    n_col, 
                                                    visited,
                                                    target_colour))

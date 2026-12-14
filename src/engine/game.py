@@ -1,6 +1,12 @@
 """Description of the game and its functions."""
 
-from src.constants import EMPTY, BLACK, WHITE, DEFAULT_BOARD_SIZE
+from src.constants import (
+    EMPTY, 
+    BLACK,
+    WHITE, 
+    DEFAULT_BOARD_SIZE, 
+    DEFAULT_KOMI
+)
 from src.engine.board import Board
 from src.engine.game_state import GameState
 
@@ -49,3 +55,60 @@ class Game:
         """Check if we have more than 1 state in history."""
 
         return len(self.history) > 1
+
+
+    def _explore_territory(
+            self,
+            row: int,
+            col: int,
+            visited: set[tuple[int, int]],
+            borders: set[int]
+    ) -> int:
+        """Recursively count connected empty cells."""
+
+        board = self.state.board
+        if not (0 <= row < board.size and 0 <= col < board.size):
+            return 0
+
+        cell = board.grid[row][col]
+        if cell in (BLACK, WHITE):
+            borders.add(cell)
+            return 0
+
+        if (row, col) in visited:
+            return 0
+
+        visited.add((row, col))
+        count = 1
+        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            count += self._explore_territory(
+                row + dr, col + dc, visited, borders
+            )
+        return count
+    
+    def calculate_score(self, komi: float = DEFAULT_KOMI) -> dict[int, float]:
+        """Calculate final score."""
+
+        board = self.state.board
+        visited = set()
+        territory = {BLACK: 0, WHITE: 0}
+
+        for row in range(board.size):
+            for col in range(board.size):
+                if board.grid[row][col] != EMPTY or (row, col) in visited:
+                    continue
+
+                borders = set()
+                region_size = self._explore_territory(
+                    row, col, visited, borders
+                )
+
+                if borders == {BLACK}:
+                    territory[BLACK] += region_size
+                elif borders == {WHITE}:
+                    territory[WHITE] += region_size
+
+        return {
+            BLACK: float(territory[BLACK] + self.state.captures[BLACK]),
+            WHITE: float(territory[WHITE] + self.state.captures[WHITE]) + komi
+        }

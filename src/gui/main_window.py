@@ -6,10 +6,13 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QVBoxLayout,
     QWidget,
-    QPushButton
+    QPushButton,
+    QStackedWidget,
+    QComboBox
 )
+from PyQt6.QtCore import Qt
 
-from src.constants import BLACK, WHITE
+from src.constants import BLACK, WHITE, BOARD_SIZES, PVE, PVP
 from src.engine.game import Game
 from src.gui.board_widget import BoardWidget
 
@@ -25,10 +28,140 @@ class MainWindow(QMainWindow):
         self.resize(750, 550)
 
         self.game = Game()
+        self.game_mode = PVP
+        self.human_colour = BLACK
 
-        central = QWidget()
-        self.setCentralWidget(central)
-        main_layout = QHBoxLayout(central)
+        self.stack = QStackedWidget()
+        self.setCentralWidget(self.stack)
+
+        self.menu_page = self._build_menu_page()
+        self.game_page = self._build_game_page()
+        self.mode_page = self._build_mode_page()
+        self.setup_page = self._build_setup_page()
+        self.starter_page = self._build_starter_page()
+        
+        self.stack.addWidget(self.menu_page)
+        self.stack.addWidget(self.game_page)
+        self.stack.addWidget(self.mode_page)
+        self.stack.addWidget(self.setup_page)
+        self.stack.addWidget(self.starter_page)
+
+        self.stack.setCurrentWidget(self.menu_page)
+
+    def _default_menu(self) -> tuple[QWidget, QVBoxLayout]:
+        """Create a default page and layout used in menus."""
+        
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(15)
+
+        return page, layout
+
+    def _build_menu_page(self) -> QWidget:
+        """Create the main menu screen."""
+
+        page, layout = self._default_menu()
+
+        title = QLabel("Go")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        font = title.font()
+        font.setPointSize(28)
+        font.setBold(True)
+        title.setFont(font)
+
+        play_button = QPushButton("Play")
+        play_button.clicked.connect(
+            lambda: self.stack.setCurrentWidget(self.mode_page)
+        )
+
+        settings_button = QPushButton("Settings")
+        settings_button.clicked.connect(self._open_settings)
+
+        layout.addWidget(title)
+        layout.addWidget(play_button)
+        layout.addWidget(settings_button)
+        return page
+
+    def _build_mode_page(self) -> QWidget:
+        """Create Game Mode Selection"""
+        
+        page, layout = self._default_menu()
+
+        mode_label = QLabel("Select Game Mode:")
+        mode_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        pvp_button = QPushButton("Human vs Human")
+        pvp_button.clicked.connect(lambda: self._select_mode(PVP))
+
+        pve_button = QPushButton("Human vs AI")
+        pve_button.clicked.connect(lambda: self._select_mode(PVE))
+
+        back_button = QPushButton("Back")
+        back_button.clicked.connect(self._return_to_menu)
+
+        layout.addWidget(mode_label)
+        layout.addWidget(pvp_button)
+        layout.addWidget(pve_button)
+        layout.addWidget(back_button)
+        return page
+
+    def _build_setup_page(self) -> QWidget:
+        """Create the board size screen."""
+
+        page, layout = self._default_menu()
+
+        size_label = QLabel("Select Board Size:")
+        size_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.size_selector = QComboBox()
+        for size in BOARD_SIZES:
+            self.size_selector.addItem(f"{size} x {size}", size)
+
+        continue_button = QPushButton("Continue")
+        continue_button.clicked.connect(self._handle_setup_continue)
+
+        back_button = QPushButton("Back")
+        back_button.clicked.connect(
+            lambda: self.stack.setCurrentWidget(self.mode_page)
+        )
+
+        layout.addWidget(size_label)
+        layout.addWidget(self.size_selector)
+        layout.addWidget(continue_button)
+        layout.addWidget(back_button)
+        return page
+
+    def _build_starter_page(self) -> QWidget:
+        """Create the "who starts" page for PVE."""
+
+        page, layout = self._default_menu()
+
+        starter_label = QLabel("Choose Who Starts:")
+        starter_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        human_button = QPushButton("Human")
+        human_button.clicked.connect(lambda: self._select_starter(BLACK))
+
+        ai_button = QPushButton("AI")
+        ai_button.clicked.connect(lambda: self._select_starter(WHITE))
+
+        back_button = QPushButton("Back")
+        back_button.clicked.connect(
+            lambda: self.stack.setCurrentWidget(self.setup_page)
+        )
+
+        layout.addWidget(starter_label)
+        layout.addWidget(human_button)
+        layout.addWidget(ai_button)
+        layout.addWidget(back_button)
+        return page
+
+    def _build_game_page(self) -> QWidget:
+        """Create the game screen with the board."""
+
+        page = QWidget()
+        main_layout = QHBoxLayout(page)
 
         self.board_widget = BoardWidget(self.game.state)
         self.board_widget.intersection_clicked.connect(
@@ -39,18 +172,30 @@ class MainWindow(QMainWindow):
         side_panel = QVBoxLayout()
         self.turn_label = QLabel()
         self.captures_label = QLabel()
+        self.score_label = QLabel()
+
         side_panel.addWidget(self.turn_label)
         side_panel.addWidget(self.captures_label)
+        side_panel.addWidget(self.score_label)
+        side_panel.addSpacing(15)
+
         self.pass_button = QPushButton("Pass")
         self.pass_button.clicked.connect(self._handle_pass)
         side_panel.addWidget(self.pass_button)
+        
         self.undo_button = QPushButton("Undo")
         self.undo_button.clicked.connect(self._handle_undo)
         side_panel.addWidget(self.undo_button)
+        
         side_panel.addStretch()
 
+        self.menu_button = QPushButton("Main Menu")
+        self.menu_button.clicked.connect(self._return_to_menu)
+        side_panel.addWidget(self.menu_button)
+
         main_layout.addLayout(side_panel, stretch=1)
-        self._refresh_labels()
+        return page
+        
 
     def _refresh_labels(self):
         """Synchronize the sidebar."""
@@ -66,15 +211,25 @@ class MainWindow(QMainWindow):
             f"Captures - Black: {black_caps} | White {white_caps}"
         )
 
+        self.undo_button.setEnabled(self.game.history_exists())
         if self.game.is_game_over():
             self.turn_label.setText("Status: Game Over")
             self.pass_button.setEnabled(False)
+
+            scores = self.game.calculate_score()
+            black_score = scores[BLACK]
+            white_score = scores[WHITE]
+            winner = "Black" if black_score > white_score else "White"
+            self.score_label.setText(
+                f"Final Score:\n"
+                f"Black: {black_score:.1f}\n"
+                f"White: {white_score:.1f}\n"
+                f"Winner: {winner}"
+            )
             return
         self.pass_button.setEnabled(True)
 
-        self.undo_button.setEnabled(False)
-        if self.game.history_exists():
-            self.undo_button.setEnabled(True)
+        self.score_label.setText("")
 
     def _handle_intersection_click(self, row: int, col: int):
         """Attempt to place stone on click."""
@@ -106,3 +261,43 @@ class MainWindow(QMainWindow):
 
         self.board_widget.update_state(self.game.state)
         self._refresh_labels()
+
+    def _start_game(self):
+        """Start a new game."""
+
+        board_size = self.size_selector.currentData()
+        self.game = Game(board_size)
+        self.board_widget.update_state(self.game.state)
+        self._refresh_labels()
+        self.stack.setCurrentWidget(self.game_page)
+
+    def _return_to_menu(self):
+        """Switch to menu screen."""
+
+        self.stack.setCurrentWidget(self.menu_page)
+
+    def _open_settings(self):
+        """I'll do it someday."""
+
+        pass
+
+    def _select_mode(self, mode: int):
+        """Store selected mode and move on."""
+
+        self.game_mode = mode
+        self.stack.setCurrentWidget(self.setup_page)
+
+    def _handle_setup_continue(self):
+        """Handle choosing who starts if needed."""
+
+        if self.game_mode == PVE:
+            self.stack.setCurrentWidget(self.starter_page)
+            return
+
+        self._start_game()
+
+    def _select_starter(self, human_colour: int):
+        """Store human colour for PVE."""
+
+        self.human_colour = human_colour
+        self._start_game()
