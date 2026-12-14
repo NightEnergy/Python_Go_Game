@@ -1,0 +1,23 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Testing & linter caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# VS Code & IDE settings
+.vscode/
+.idea/
+
+# Windows OS files
+Thumbs.db
+Desktop.ini
