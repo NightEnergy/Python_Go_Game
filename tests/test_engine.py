@@ -103,5 +103,28 @@ class TestGoEngine(unittest.TestCase):
         game.undo()
         self.assertEqual(game.state.board.grid[1][1], EMPTY)
 
+    def test_undo(self):
+        """Verify undo and history."""
+        game = Game(9)
+
+        self.assertFalse(game.history_exists())
+        self.assertFalse(game.undo())
+
+        game.play_move(4, 4)
+        self.assertTrue(game.history_exists())
+
+        self.assertTrue(game.undo())
+        self.assertFalse(game.history_exists())
+
+    def test_undo_after_game_over(self):
+        """Verify undo after game over."""
+        game = Game(9)
+        game.pass_turn()
+        game.pass_turn()
+        self.assertTrue(game.is_game_over())
+
+        self.assertTrue(game.undo())
+        self.assertFalse(game.is_game_over())
+
 if __name__ == "__main__":
     unittest.main()
