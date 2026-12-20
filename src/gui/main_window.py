@@ -10,11 +10,12 @@ from PyQt6.QtWidgets import (
     QStackedWidget,
     QComboBox
 )
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QTimer
 
 from src.constants import BLACK, WHITE, BOARD_SIZES, PVE, PVP
 from src.engine.game import Game
 from src.gui.board_widget import BoardWidget
+from src.ai.random_ai import RandomAI
 
 
 class MainWindow(QMainWindow):
@@ -30,6 +31,11 @@ class MainWindow(QMainWindow):
         self.game = Game()
         self.game_mode = PVP
         self.human_colour = BLACK
+
+        self.ai = RandomAI()
+        self.ai_timer = QTimer(self)
+        self.ai_timer.setSingleShot(True)
+        self.ai_timer.timeout.connect(self._play_ai_move)
 
         self.stack = QStackedWidget()
         self.setCentralWidget(self.stack)
@@ -206,12 +212,15 @@ class MainWindow(QMainWindow):
         black_caps = self.game.state.captures[BLACK]
         white_caps = self.game.state.captures[WHITE]
 
-        self.turn_label.setText(f"Turn: {player}")
         self.captures_label.setText(
-            f"Captures - Black: {black_caps} | White {white_caps}"
+            f"Captures - Black: {black_caps} | White: {white_caps}"
         )
 
-        self.undo_button.setEnabled(self.game.history_exists())
+        min_history = (
+            2 if (self.game_mode == PVE and self.human_colour == WHITE) else 1
+        )
+        self.undo_button.setEnabled(len(self.game.history) > min_history)
+
         if self.game.is_game_over():
             self.turn_label.setText("Status: Game Over")
             self.pass_button.setEnabled(False)
@@ -227,12 +236,22 @@ class MainWindow(QMainWindow):
                 f"Winner: {winner}"
             )
             return
-        self.pass_button.setEnabled(True)
 
         self.score_label.setText("")
 
+        if self._is_ai_turn():
+            self.turn_label.setText(f"Turn: {player} (AI is thinking...)")
+            self.pass_button.setEnabled(False)
+            return
+
+        self.turn_label.setText(f"Turn: {player}")
+        self.pass_button.setEnabled(True)
+
     def _handle_intersection_click(self, row: int, col: int):
         """Attempt to place stone on click."""
+
+        if self._is_ai_turn():
+            return
 
         try:
             self.game.play_move(row, col)
@@ -241,6 +260,9 @@ class MainWindow(QMainWindow):
 
         self.board_widget.update_state(self.game.state)
         self._refresh_labels()
+
+        if self._is_ai_turn():
+            self.ai_timer.start(300)
 
     def _handle_pass(self):
         """Attempt to pass the turn."""
@@ -253,11 +275,26 @@ class MainWindow(QMainWindow):
         self.board_widget.update_state(self.game.state)
         self._refresh_labels()
 
+        if self._is_ai_turn():
+            self.ai_timer.start(300)
+
     def _handle_undo(self):
         """Attempt to undo last move."""
 
-        if not self.game.undo():
-            return
+        self.ai_timer.stop()
+
+        if self.game_mode == PVP:
+            if not self.game.undo():
+                return
+        else:
+            if self.game.state.current_player != self.human_colour:
+                if not self.game.undo():
+                    return
+            else:
+                if len(self.game.history) <= 2 and self.human_colour == WHITE:
+                    return
+                self.game.undo()
+                self.game.undo()
 
         self.board_widget.update_state(self.game.state)
         self._refresh_labels()
@@ -265,14 +302,21 @@ class MainWindow(QMainWindow):
     def _start_game(self):
         """Start a new game."""
 
+        self.ai_timer.stop()
+
         board_size = self.size_selector.currentData()
         self.game = Game(board_size)
         self.board_widget.update_state(self.game.state)
         self._refresh_labels()
         self.stack.setCurrentWidget(self.game_page)
 
+        if self._is_ai_turn():
+            self.ai_timer.start(300)
+
     def _return_to_menu(self):
         """Switch to menu screen."""
+
+        self.ai_timer.stop()
 
         self.stack.setCurrentWidget(self.menu_page)
 
@@ -301,3 +345,31 @@ class MainWindow(QMainWindow):
 
         self.human_colour = human_colour
         self._start_game()
+
+
+    def _is_ai_turn(self) -> bool:
+        """Check whether the AI should make its move."""
+
+        return (
+            self.game_mode == PVE
+            and not self.game.is_game_over()
+            and self.game.state.current_player != self.human_colour
+        )
+
+    def _play_ai_move(self):
+        """Lets the AI play its move."""
+
+        if self.stack.currentWidget() != self.game_page:
+            return
+        if not self._is_ai_turn():
+            return
+
+        ai_move = self.ai.choose_move(self.game.state)
+        if ai_move is None:
+            self.game.pass_turn()
+        else:
+            target_row, target_col = ai_move
+            self.game.play_move(target_row, target_col)
+
+        self.board_widget.update_state(self.game.state)
+        self._refresh_labels()
