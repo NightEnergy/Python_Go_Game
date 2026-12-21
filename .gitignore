@@ -21,3 +21,6 @@ env/
 # Windows OS files
 Thumbs.db
 Desktop.ini
+
+# App Persistent Files
+game_history.json

@@ -8,7 +8,12 @@ from PyQt6.QtWidgets import (
     QWidget,
     QPushButton,
     QStackedWidget,
-    QComboBox
+    QComboBox,
+
+    QAbstractItemView,
+    QHeaderView,
+    QTableWidget,
+    QTableWidgetItem
 )
 from PyQt6.QtCore import Qt, QTimer
 
@@ -16,6 +21,12 @@ from src.constants import BLACK, WHITE, BOARD_SIZES, PVE, PVP
 from src.engine.game import Game
 from src.gui.board_widget import BoardWidget
 from src.ai.random_ai import RandomAI
+from src.history import (
+    clear_history,
+    load_history,
+    remove_last_match,
+    save_match
+)
 
 
 class MainWindow(QMainWindow):
@@ -31,6 +42,7 @@ class MainWindow(QMainWindow):
         self.game = Game()
         self.game_mode = PVP
         self.human_colour = BLACK
+        self.game_recorded = False
 
         self.ai = RandomAI()
         self.ai_timer = QTimer(self)
@@ -45,12 +57,14 @@ class MainWindow(QMainWindow):
         self.mode_page = self._build_mode_page()
         self.setup_page = self._build_setup_page()
         self.starter_page = self._build_starter_page()
+        self.history_page = self._build_history_page()
         
         self.stack.addWidget(self.menu_page)
         self.stack.addWidget(self.game_page)
         self.stack.addWidget(self.mode_page)
         self.stack.addWidget(self.setup_page)
         self.stack.addWidget(self.starter_page)
+        self.stack.addWidget(self.history_page)
 
         self.stack.setCurrentWidget(self.menu_page)
 
@@ -81,11 +95,15 @@ class MainWindow(QMainWindow):
             lambda: self.stack.setCurrentWidget(self.mode_page)
         )
 
+        history_button = QPushButton("Game History")
+        history_button.clicked.connect(self._open_history)
+
         settings_button = QPushButton("Settings")
         settings_button.clicked.connect(self._open_settings)
 
         layout.addWidget(title)
         layout.addWidget(play_button)
+        layout.addWidget(history_button)
         layout.addWidget(settings_button)
         return page
 
@@ -201,6 +219,38 @@ class MainWindow(QMainWindow):
 
         main_layout.addLayout(side_panel, stretch=1)
         return page
+
+
+    def _build_history_page(self) -> QWidget:
+        """Create the history screen."""
+
+        page, layout = self._default_menu()
+
+        title = QLabel("Game History")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.history_table = QTableWidget(0, 7)
+        self.history_table.setHorizontalHeaderLabels(
+            ["Date", "Mode", "Size", "Black", "White", "Winner", "Moves"]
+        )
+        self.history_table.setEditTriggers(
+            QAbstractItemView.EditTrigger.NoEditTriggers
+        )
+        self.history_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch
+        )
+
+        clear_button = QPushButton("Clear History")
+        clear_button.clicked.connect(self._handle_clear_history)
+
+        back_button = QPushButton("Back")
+        back_button.clicked.connect(self._return_to_menu)
+
+        layout.addWidget(title)
+        layout.addWidget(self.history_table)
+        layout.addWidget(clear_button)
+        layout.addWidget(back_button)
+        return page
         
 
     def _refresh_labels(self):
@@ -235,6 +285,18 @@ class MainWindow(QMainWindow):
                 f"White: {white_score:.1f}\n"
                 f"Winner: {winner}"
             )
+
+            if not self.game_recorded:
+                mode_name = "PVP" if self.game_mode == PVP else "PVE"
+                save_match(
+                    mode = mode_name,
+                    board_size = self.game.state.board.size,
+                    black_score = black_score,
+                    white_score = white_score,
+                    winner = winner,
+                    moves = len(self.game.history) -1
+                )
+                self.game_recorded = True
             return
 
         self.score_label.setText("")
@@ -282,6 +344,7 @@ class MainWindow(QMainWindow):
         """Attempt to undo last move."""
 
         self.ai_timer.stop()
+        was_game_over = self.game.is_game_over()
 
         if self.game_mode == PVP:
             if not self.game.undo():
@@ -296,6 +359,10 @@ class MainWindow(QMainWindow):
                 self.game.undo()
                 self.game.undo()
 
+        if was_game_over and not self.game.is_game_over() and self.game_recorded:
+            remove_last_match()
+            self.game_recorded = False
+
         self.board_widget.update_state(self.game.state)
         self._refresh_labels()
 
@@ -303,6 +370,7 @@ class MainWindow(QMainWindow):
         """Start a new game."""
 
         self.ai_timer.stop()
+        self.game_recorded = False
 
         board_size = self.size_selector.currentData()
         self.game = Game(board_size)
@@ -373,3 +441,35 @@ class MainWindow(QMainWindow):
 
         self.board_widget.update_state(self.game.state)
         self._refresh_labels()
+
+
+    def _open_history(self):
+        """Populate the game history screen."""
+
+        matches = list(reversed(load_history()))
+        self.history_table.setRowCount(len(matches))
+
+        for row_index, match in enumerate(matches):
+            size = match["board_size"]
+            values = [
+                match["date"],
+                match["mode"],
+                f"{size} x {size}",
+                f"{match['black_score']:.1f}",
+                f"{match['white_score']:.1f}",
+                match["winner"],
+                str(match["moves"])
+            ]
+            for col_index, value in enumerate(values):
+                self.history_table.setItem(
+                    row_index, col_index, QTableWidgetItem(value)
+                )
+
+        self.stack.setCurrentWidget(self.history_page)
+
+
+    def _handle_clear_history(self):
+        """Clear saved history."""
+
+        clear_history()
+        self.history_table.setRowCount(0)
