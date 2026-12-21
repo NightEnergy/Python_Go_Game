@@ -129,3 +129,8 @@ class GameState:
                          consecutive_passes=self.consecutive_passes + 1,
                          last_move=None,
                          previous_boards=self.previous_boards.copy())
+
+    def is_game_over(self) -> bool:
+        """Check if the game is over."""
+
+        return self.consecutive_passes >= 2

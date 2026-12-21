@@ -24,7 +24,7 @@ class Game:
     def is_game_over(self) -> bool:
         """Check if the game is over."""
 
-        return self.state.consecutive_passes >= 2
+        return self.state.is_game_over()
 
     def play_move(self, row: int, col: int) -> None:
         """Play a move."""

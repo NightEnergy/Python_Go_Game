@@ -13,7 +13,12 @@ from PyQt6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
     QTableWidget,
-    QTableWidgetItem
+    QTableWidgetItem,
+
+    QCheckBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QSpinBox
 )
 from PyQt6.QtCore import Qt, QTimer
 
@@ -26,6 +31,12 @@ from src.history import (
     load_history,
     remove_last_match,
     save_match
+)
+from src.settings import (
+    BOARD_THEMES,
+    DEFAULT_SETTINGS,
+    load_settings,
+    save_settings
 )
 
 
@@ -49,6 +60,8 @@ class MainWindow(QMainWindow):
         self.ai_timer.setSingleShot(True)
         self.ai_timer.timeout.connect(self._play_ai_move)
 
+        self.settings = load_settings()
+
         self.stack = QStackedWidget()
         self.setCentralWidget(self.stack)
 
@@ -58,6 +71,8 @@ class MainWindow(QMainWindow):
         self.setup_page = self._build_setup_page()
         self.starter_page = self._build_starter_page()
         self.history_page = self._build_history_page()
+        self.settings_page = self._build_settings_page()
+        self.board_widget.apply_settings(self.settings)
         
         self.stack.addWidget(self.menu_page)
         self.stack.addWidget(self.game_page)
@@ -65,6 +80,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.setup_page)
         self.stack.addWidget(self.starter_page)
         self.stack.addWidget(self.history_page)
+        self.stack.addWidget(self.settings_page)
 
         self.stack.setCurrentWidget(self.menu_page)
 
@@ -251,7 +267,66 @@ class MainWindow(QMainWindow):
         layout.addWidget(clear_button)
         layout.addWidget(back_button)
         return page
-        
+
+    def _build_settings_page(self) -> QWidget:
+        """Create the settings screen."""
+
+        page, layout = self._default_menu()
+
+        title = QLabel("Settings")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        form_layout = QFormLayout()
+
+        self.komi_spinbox = QDoubleSpinBox()
+        self.komi_spinbox.setRange(0.0, 100.0)
+        self.komi_spinbox.setSingleStep(0.5)
+        self.komi_spinbox.setDecimals(1)
+        form_layout.addRow("Komi:", self.komi_spinbox)
+
+        self.theme_selector = QComboBox()
+        for theme_key, theme_data in BOARD_THEMES.items():
+            self.theme_selector.addItem(theme_data["label"], theme_key)
+        form_layout.addRow("Board Theme:", self.theme_selector)
+
+        self.ai_delay_spinbox = QSpinBox()
+        self.ai_delay_spinbox.setRange(0, 2000)
+        self.ai_delay_spinbox.setSingleStep(50)
+        self.ai_delay_spinbox.setSuffix(" ms")
+        form_layout.addRow("AI Move Delay:", self.ai_delay_spinbox)
+
+        layout.addWidget(title)
+        layout.addLayout(form_layout)
+
+        toggle_labels = {
+            "show_coordinates": "Show Coordinates",
+            "show_star_points": "Show Star Points",
+            "show_last_move": "Highlight Last Move",
+            "show_hover_preview": "Show Hover Preview",
+            "show_legal_moves": "Show Legal Moves",
+            "show_territory": "Show Territory at Game Over"
+        }
+        self.toggle_checkboxes: dict[str, QCheckBox] = {}
+        for key, label in toggle_labels.items():
+            checkbox = QCheckBox(label)
+            self.toggle_checkboxes[key] = checkbox
+            layout.addWidget(checkbox)
+
+        save_button = QPushButton("Save")
+        save_button.clicked.connect(self._save_settings)
+
+        defaults_button = QPushButton("Reset to Default")
+        defaults_button.clicked.connect(
+            lambda: self._load_settings_into_controls(DEFAULT_SETTINGS)
+        )
+
+        back_button = QPushButton("Back")
+        back_button.clicked.connect(self._return_to_menu)
+
+        layout.addWidget(save_button)
+        layout.addWidget(defaults_button)
+        layout.addWidget(back_button)
+        return page
 
     def _refresh_labels(self):
         """Synchronize the sidebar."""
@@ -275,15 +350,23 @@ class MainWindow(QMainWindow):
             self.turn_label.setText("Status: Game Over")
             self.pass_button.setEnabled(False)
 
-            scores = self.game.calculate_score()
+            scores = self.game.calculate_score(komi=float(self.settings["komi"]))
             black_score = scores[BLACK]
             white_score = scores[WHITE]
-            winner = "Black" if black_score > white_score else "White"
+            if black_score > white_score:
+                winner = "Black"
+                result_line = "Winner: Black"
+            elif white_score > black_score:
+                winner = "Black"
+                result_line = "Winner: White"
+            else:
+                winner = "Draw"
+                result_line = "Result: Draw"
             self.score_label.setText(
                 f"Final Score:\n"
                 f"Black: {black_score:.1f}\n"
                 f"White: {white_score:.1f}\n"
-                f"Winner: {winner}"
+                f"{result_line}"
             )
 
             if not self.game_recorded:
@@ -324,7 +407,7 @@ class MainWindow(QMainWindow):
         self._refresh_labels()
 
         if self._is_ai_turn():
-            self.ai_timer.start(300)
+            self.ai_timer.start(int(self.settings["ai_delay_ms"]))
 
     def _handle_pass(self):
         """Attempt to pass the turn."""
@@ -338,7 +421,7 @@ class MainWindow(QMainWindow):
         self._refresh_labels()
 
         if self._is_ai_turn():
-            self.ai_timer.start(300)
+            self.ai_timer.start(int(self.settings["ai_delay_ms"]))
 
     def _handle_undo(self):
         """Attempt to undo last move."""
@@ -379,7 +462,7 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.game_page)
 
         if self._is_ai_turn():
-            self.ai_timer.start(300)
+            self.ai_timer.start(int(self.settings["ai_delay_ms"]))
 
     def _return_to_menu(self):
         """Switch to menu screen."""
@@ -387,11 +470,6 @@ class MainWindow(QMainWindow):
         self.ai_timer.stop()
 
         self.stack.setCurrentWidget(self.menu_page)
-
-    def _open_settings(self):
-        """I'll do it someday."""
-
-        pass
 
     def _select_mode(self, mode: int):
         """Store selected mode and move on."""
@@ -473,3 +551,40 @@ class MainWindow(QMainWindow):
 
         clear_history()
         self.history_table.setRowCount(0)
+
+    def _load_settings_into_controls(self, settings: dict[str, object]):
+        """Load settings from a dictionary."""
+
+        self.komi_spinbox.setValue(float(settings["komi"]))
+
+        theme_index = self.theme_selector.findData(settings["theme"])
+        if theme_index >= 0:
+            self.theme_selector.setCurrentIndex(theme_index)
+
+        self.ai_delay_spinbox.setValue(int(settings["ai_delay_ms"]))
+
+        for key, checkbox in self.toggle_checkboxes.items():
+            checkbox.setChecked(bool(settings[key]))
+
+    def _open_settings(self):
+        """Update to match settings and show settings page."""
+
+        self._load_settings_into_controls(self.settings)
+        self.stack.setCurrentWidget(self.settings_page)
+
+    def _save_settings(self):
+        """Save current settings and apply them."""
+
+        updated_settings: dict[str, object] = {
+            "komi": self.komi_spinbox.value(),
+            "theme": self.theme_selector.currentData(),
+            "ai_delay_ms": self.ai_delay_spinbox.value()
+        }
+        for key, checkbox in self.toggle_checkboxes.items():
+            updated_settings[key] = checkbox.isChecked()
+
+        self.settings = updated_settings
+        save_settings(self.settings)
+        self.board_widget.apply_settings(self.settings)
+        self._return_to_menu()
+    
