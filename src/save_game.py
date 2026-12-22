@@ -4,10 +4,8 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from src.constants import BLACK, WHITE, PVE, PVP
+from src.constants import BLACK, WHITE, PVE, PVP, SAVE_FILE
 from src.engine.game import Game
-
-SAVE_FILE = Path("saved_game.json")
 
 
 def has_saved_game() -> bool:

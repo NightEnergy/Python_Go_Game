@@ -1,5 +1,7 @@
 """Constants for constant values."""
 
+from pathlib import Path
+
 
 EMPTY = 0
 BLACK = 1
@@ -13,3 +15,7 @@ COLUMN_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 PVP = 0
 PVE = 1
+
+HISTORY_FILE = Path("game_history.json")
+SAVE_FILE = Path("saved_game.json")
+SETTINGS_FILE = Path("settings.json")

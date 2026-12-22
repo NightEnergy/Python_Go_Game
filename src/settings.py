@@ -3,9 +3,8 @@
 import json
 from pathlib import Path
 
-from src.constants import DEFAULT_KOMI
+from src.constants import DEFAULT_KOMI, SETTINGS_FILE
 
-SETTINGS_FILE = Path("settings.json")
 
 BOARD_THEMES: dict[str, dict[str, str]] = {
     # generated with ai

@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-HISTORY_FILE = Path("game_history.json")
+from src.constants import HISTORY_FILE
 
 
 def load_history() -> list[dict]:
