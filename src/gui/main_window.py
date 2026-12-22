@@ -18,9 +18,12 @@ from PyQt6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
     QFormLayout,
-    QSpinBox
+    QSpinBox,
+
+    QMessageBox
 )
 from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QCloseEvent
 
 from src.constants import BLACK, WHITE, BOARD_SIZES, PVE, PVP
 from src.engine.game import Game
@@ -37,6 +40,12 @@ from src.settings import (
     DEFAULT_SETTINGS,
     load_settings,
     save_settings
+)
+from src.save_game import (
+    clear_saved_game,
+    has_saved_game,
+    load_active_game,
+    save_active_game
 )
 
 
@@ -111,6 +120,10 @@ class MainWindow(QMainWindow):
             lambda: self.stack.setCurrentWidget(self.mode_page)
         )
 
+        self.resume_button = QPushButton("Resume Game")
+        self.resume_button.setEnabled(has_saved_game())
+        self.resume_button.clicked.connect(self._resume_game)
+
         history_button = QPushButton("Game History")
         history_button.clicked.connect(self._open_history)
 
@@ -119,6 +132,7 @@ class MainWindow(QMainWindow):
 
         layout.addWidget(title)
         layout.addWidget(play_button)
+        layout.addWidget(self.resume_button)
         layout.addWidget(history_button)
         layout.addWidget(settings_button)
         return page
@@ -226,6 +240,10 @@ class MainWindow(QMainWindow):
         self.undo_button = QPushButton("Undo")
         self.undo_button.clicked.connect(self._handle_undo)
         side_panel.addWidget(self.undo_button)
+
+        self.redo_button = QPushButton("Redo")
+        self.redo_button.clicked.connect(self._handle_redo)
+        side_panel.addWidget(self.redo_button)
         
         side_panel.addStretch()
 
@@ -341,10 +359,8 @@ class MainWindow(QMainWindow):
             f"Captures - Black: {black_caps} | White: {white_caps}"
         )
 
-        min_history = (
-            2 if (self.game_mode == PVE and self.human_colour == WHITE) else 1
-        )
-        self.undo_button.setEnabled(len(self.game.history) > min_history)
+        self.undo_button.setEnabled(self._has_player_moves())
+        self.redo_button.setEnabled(self.game.can_redo())
 
         if self.game.is_game_over():
             self.turn_label.setText("Status: Game Over")
@@ -380,6 +396,8 @@ class MainWindow(QMainWindow):
                     moves = len(self.game.history) -1
                 )
                 self.game_recorded = True
+
+            clear_saved_game()
             return
 
         self.score_label.setText("")
@@ -449,11 +467,37 @@ class MainWindow(QMainWindow):
         self.board_widget.update_state(self.game.state)
         self._refresh_labels()
 
+    def _handle_redo(self):
+        """Attempt to redo last undone move."""
+
+        self.ai_timer.stop()
+
+        if self.game_mode == PVP:
+            if not self.game.redo():
+                return
+        else:
+            if not self.game.redo():
+                return
+            if (
+                not self.game.is_game_over()
+                and self.game.state.current_player != self.human_colour
+                and self.game.can_redo()
+            ):
+                self.game.redo()
+
+        self.board_widget.update_state(self.game.state)
+        self._refresh_labels()
+
+        if self._is_ai_turn():
+            self.ai_timer.start(int(self.settings["ai_delay_ms"]))
+
     def _start_game(self):
         """Start a new game."""
 
         self.ai_timer.stop()
         self.game_recorded = False
+        clear_saved_game()
+        self.resume_button.setEnabled(False)
 
         board_size = self.size_selector.currentData()
         self.game = Game(board_size)
@@ -464,10 +508,66 @@ class MainWindow(QMainWindow):
         if self._is_ai_turn():
             self.ai_timer.start(int(self.settings["ai_delay_ms"]))
 
+    def _resume_game(self):
+        """Load the saved active game."""
+
+        self.ai_timer.stop()
+
+        loaded = load_active_game()
+        if loaded is None:
+            clear_saved_game()
+            self.resume_button.setEnabled(False)
+            QMessageBox.warning(
+                self,
+                "Resume Failed",
+                "The saved game could not be loaded."
+            )
+            return
+
+        self.game, self.game_mode, self.human_colour = loaded
+        self.game_recorded = False
+        self.board_widget.update_state(self.game.state)
+        self._refresh_labels()
+        self.stack.setCurrentWidget(self.game_page)
+
+        if self._is_ai_turn():
+            self.ai_timer.start(int(self.settings["ai_delay_ms"]))
+
     def _return_to_menu(self):
         """Switch to menu screen."""
 
+        if (
+            self.stack.currentWidget() == self.game_page
+            and not self.game.is_game_over()
+            and self._has_player_moves()
+        ):
+            dialogue = QMessageBox(self)
+            dialogue.setWindowTitle("Leave Game")
+            dialogue.setText("Save current game?")
+            save_button = dialogue.addButton(
+                "Save & Leave", QMessageBox.ButtonRole.AcceptRole
+            )
+            discard_button = dialogue.addButton(
+                "Leave", QMessageBox.ButtonRole.DestructiveRole
+            )
+            dialogue.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+            dialogue.exec()
+
+            clicked = dialogue.clickedButton()
+            if clicked == save_button:
+                save_active_game(
+                    self.game,
+                    self.game_mode,
+                    self.human_colour
+                    )
+            elif clicked == discard_button:
+                clear_saved_game()
+            else:
+                return
+
         self.ai_timer.stop()
+
+        self.resume_button.setEnabled(has_saved_game())
 
         self.stack.setCurrentWidget(self.menu_page)
 
@@ -587,4 +687,24 @@ class MainWindow(QMainWindow):
         save_settings(self.settings)
         self.board_widget.apply_settings(self.settings)
         self._return_to_menu()
-    
+
+    def _has_player_moves(self) -> bool:
+        """Check wether a human move has been made."""
+
+        min_history = (
+            2 if (self.game_mode == PVE and self.human_colour == WHITE)
+            else 1
+        )
+        return len(self.game.history) > min_history
+
+    def closeEvent(self, event: QCloseEvent):
+        """Auto-save an unfinished game."""
+
+        self.ai_timer.stop()
+        if (
+            self.stack.currentWidget() == self.game_page
+            and not self.game.is_game_over()
+            and self._has_player_moves()
+        ):
+            save_active_game(self.game, self.game_mode, self.human_colour)
+        event.accept()

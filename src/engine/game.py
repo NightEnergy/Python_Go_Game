@@ -20,6 +20,7 @@ class Game:
         board = Board(board_size)
         self.state = GameState(board)
         self.history = [self.state]
+        self.redo_stack: list[GameState] = []
 
     def is_game_over(self) -> bool:
         """Check if the game is over."""
@@ -33,6 +34,7 @@ class Game:
             raise RuntimeError("Played move after the game is over.")
         self.state = self.state.apply_move(row, col)
         self.history.append(self.state)
+        self.redo_stack.clear()
 
     def pass_turn(self) -> None:
         """Pass the turn."""
@@ -41,21 +43,37 @@ class Game:
             raise RuntimeError("Passed after the game is over.")
         self.state = self.state.apply_pass()
         self.history.append(self.state)
+        self.redo_stack.clear()
 
     def undo(self) -> bool:
         """Undo the last move/pass."""
 
         if len(self.history) > 1:
-            self.history.pop()
+            undone_state = self.history.pop()
+            self.redo_stack.append(undone_state)
             self.state = self.history[-1]
             return True
         return False
+
+    def redo(self) -> bool:
+        """Redo the last undone move/pass."""
+
+        if not self.redo_stack:
+            return False
+        next_state = self.redo_stack.pop()
+        self.history.append(next_state)
+        self.state = next_state
+        return True
 
     def history_exists(self) -> bool:
         """Check if we have more than 1 state in history."""
 
         return len(self.history) > 1
 
+    def can_redo(self) -> bool:
+        """Check if there is a state to redo."""
+
+        return len(self.redo_stack) > 0
 
     def _explore_territory(
             self,
@@ -112,3 +130,56 @@ class Game:
             BLACK: float(territory[BLACK] + self.state.captures[BLACK]),
             WHITE: float(territory[WHITE] + self.state.captures[WHITE]) + komi
         }
+
+    def to_dict(self) -> dict[str, object]:
+        """Serialize the game."""
+
+        return {
+            "board_size": self.state.board.size,
+            "history": [state.to_dict() for state in self.history],
+            "redo_stack": [state.to_dict() for state in self.redo_stack]
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, object]) -> "Game":
+        """Rebuild a game from serialized."""
+
+        raw_history = data["history"]
+        raw_redo = data.get("redo_stack", [])
+        if not raw_history:
+            raise ValueError("Saved history can't be empty.")
+
+        seen_boards: set[tuple[tuple[int, ...], ...]] = set()
+        history: list[GameState] = []
+        for state_data in raw_history:
+            board_grid = state_data["board"]["grid"]
+            seen_boards.add(
+                tuple(tuple(int(cell) for cell in row) for row in board_grid)
+            )
+            history.append(
+                GameState.from_dict(
+                    state_data, previous_boards=seen_boards.copy()
+                )
+            )
+
+        redo_top_down: list[GameState] = []
+        for state_data in reversed(raw_redo):
+            board_grid = state_data["board"]["grid"]
+            seen_boards.add(
+                tuple(tuple(int(cell) for cell in row) for row in board_grid)
+            )
+            redo_top_down.append(
+                GameState.from_dict(
+                    state_data, previous_boards=seen_boards.copy()
+                )
+            )
+
+        board_size = int(data["board_size"])
+        game = cls(board_size)
+        if history[-1].board.size != board_size:
+            raise ValueError("Saved board size mismatch.")
+
+        game.history = history
+        game.redo_stack = list(reversed(redo_top_down))
+        game.state = game.history[-1]
+        return game

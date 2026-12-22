@@ -1,11 +1,11 @@
 {
-  "komi": 7.0,
+  "komi": 6.5,
   "theme": "warm_kaya",
   "ai_delay_ms": 500,
-  "show_coordinates": false,
-  "show_star_points": false,
-  "show_last_move": false,
-  "show_hover_preview": false,
-  "show_legal_moves": false,
+  "show_coordinates": true,
+  "show_star_points": true,
+  "show_last_move": true,
+  "show_hover_preview": true,
+  "show_legal_moves": true,
   "show_territory": true
 }

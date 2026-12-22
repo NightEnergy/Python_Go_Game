@@ -134,3 +134,82 @@ class GameState:
         """Check if the game is over."""
 
         return self.consecutive_passes >= 2
+
+    def to_dict(self) -> dict[str, object]:
+        """Serialize the game state."""
+
+        return {
+            "board": {
+                "size": self.board.size,
+                "grid": [row[:] for row in self.board.grid]
+            },
+            "current_player": self.current_player,
+            "captures": {
+                str(BLACK): self.captures[BLACK],
+                str(WHITE): self.captures[WHITE]
+            },
+            "consecutive_passes": self.consecutive_passes,
+            "last_move": (
+                list(self.last_move) 
+                if self.last_move is not None 
+                else None
+            )
+        }
+
+    @classmethod
+    def from_dict(
+        cls,
+        data: dict[str, object],
+        previous_boards: Optional[set[tuple[tuple[int, ...], ...]]] = None
+    ) -> "GameState":
+        """Rebuild a game state from serialized."""
+
+        board_data = data["board"]
+        if not isinstance(board_data, dict):
+            raise ValueError("Invalid board data.")
+
+        size = int(board_data["size"])
+        raw_grid = board_data["grid"]
+        if (len(raw_grid) != size 
+            or any(len(row) != size for row in raw_grid)):
+            raise ValueError("Grid dimensions don't match board size.")
+
+        board = Board(size)
+        parsed_grid = [[int(cell) for cell in row] for row in raw_grid]
+        if any(
+            cell not in (EMPTY, BLACK, WHITE)
+            for row in parsed_grid
+            for cell in row
+        ):
+            raise ValueError("Invalid cell value.")
+        board.grid = parsed_grid
+
+        current_player = int(data["current_player"])
+        if current_player not in (BLACK, WHITE):
+            raise ValueError("Invalid current player.")
+
+        consecutive_passes = int(data["consecutive_passes"])
+        if consecutive_passes < 0:
+            raise ValueError("Invalid consecutive passes.")
+
+        raw_captures = data["captures"]
+        captures = {
+            BLACK: int(raw_captures[str(BLACK)]),
+            WHITE: int(raw_captures[str(WHITE)])
+        }
+
+        raw_last_move = data.get("last_move")
+        last_move = (
+            (int(raw_last_move[0]), int(raw_last_move[1]))
+            if raw_last_move is not None
+            else None
+        )
+
+        return cls(
+            board=board,
+            current_player=current_player,
+            captures=captures,
+            consecutive_passes=consecutive_passes,
+            last_move=last_move,
+            previous_boards=previous_boards
+        )
