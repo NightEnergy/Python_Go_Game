@@ -52,7 +52,7 @@ from src.save_game import (
 class MainWindow(QMainWindow):
     """Main window of the app and game status."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the game engine and the UI."""
 
         super().__init__()
@@ -138,7 +138,7 @@ class MainWindow(QMainWindow):
         return page
 
     def _build_mode_page(self) -> QWidget:
-        """Create Game Mode Selection"""
+        """Create Game Mode Selection."""
         
         page, layout = self._default_menu()
 
@@ -254,7 +254,6 @@ class MainWindow(QMainWindow):
         main_layout.addLayout(side_panel, stretch=1)
         return page
 
-
     def _build_history_page(self) -> QWidget:
         """Create the history screen."""
 
@@ -346,7 +345,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(back_button)
         return page
 
-    def _refresh_labels(self):
+    def _refresh_labels(self) -> None:
         """Synchronize the sidebar."""
 
         player = (
@@ -366,7 +365,9 @@ class MainWindow(QMainWindow):
             self.turn_label.setText("Status: Game Over")
             self.pass_button.setEnabled(False)
 
-            scores = self.game.calculate_score(komi=float(self.settings["komi"]))
+            scores = self.game.calculate_score(
+                komi=float(self.settings["komi"])
+            )
             black_score = scores[BLACK]
             white_score = scores[WHITE]
             if black_score > white_score:
@@ -388,12 +389,12 @@ class MainWindow(QMainWindow):
             if not self.game_recorded:
                 mode_name = "PVP" if self.game_mode == PVP else "PVE"
                 save_match(
-                    mode = mode_name,
-                    board_size = self.game.state.board.size,
-                    black_score = black_score,
-                    white_score = white_score,
-                    winner = winner,
-                    moves = len(self.game.history) -1
+                    mode=mode_name,
+                    board_size=self.game.state.board.size,
+                    black_score=black_score,
+                    white_score=white_score,
+                    winner=winner,
+                    moves=len(self.game.history) - 1
                 )
                 self.game_recorded = True
 
@@ -410,7 +411,7 @@ class MainWindow(QMainWindow):
         self.turn_label.setText(f"Turn: {player}")
         self.pass_button.setEnabled(True)
 
-    def _handle_intersection_click(self, row: int, col: int):
+    def _handle_intersection_click(self, row: int, col: int) -> None:
         """Attempt to place stone on click."""
 
         if self._is_ai_turn():
@@ -427,7 +428,7 @@ class MainWindow(QMainWindow):
         if self._is_ai_turn():
             self.ai_timer.start(int(self.settings["ai_delay_ms"]))
 
-    def _handle_pass(self):
+    def _handle_pass(self) -> None:
         """Attempt to pass the turn."""
 
         try:
@@ -441,7 +442,7 @@ class MainWindow(QMainWindow):
         if self._is_ai_turn():
             self.ai_timer.start(int(self.settings["ai_delay_ms"]))
 
-    def _handle_undo(self):
+    def _handle_undo(self) -> None:
         """Attempt to undo last move."""
 
         self.ai_timer.stop()
@@ -467,7 +468,7 @@ class MainWindow(QMainWindow):
         self.board_widget.update_state(self.game.state)
         self._refresh_labels()
 
-    def _handle_redo(self):
+    def _handle_redo(self) -> None:
         """Attempt to redo last undone move."""
 
         self.ai_timer.stop()
@@ -491,7 +492,7 @@ class MainWindow(QMainWindow):
         if self._is_ai_turn():
             self.ai_timer.start(int(self.settings["ai_delay_ms"]))
 
-    def _start_game(self):
+    def _start_game(self) -> None:
         """Start a new game."""
 
         self.ai_timer.stop()
@@ -508,7 +509,7 @@ class MainWindow(QMainWindow):
         if self._is_ai_turn():
             self.ai_timer.start(int(self.settings["ai_delay_ms"]))
 
-    def _resume_game(self):
+    def _resume_game(self) -> None:
         """Load the saved active game."""
 
         self.ai_timer.stop()
@@ -533,7 +534,7 @@ class MainWindow(QMainWindow):
         if self._is_ai_turn():
             self.ai_timer.start(int(self.settings["ai_delay_ms"]))
 
-    def _return_to_menu(self):
+    def _return_to_menu(self) -> None:
         """Switch to menu screen."""
 
         if (
@@ -571,13 +572,13 @@ class MainWindow(QMainWindow):
 
         self.stack.setCurrentWidget(self.menu_page)
 
-    def _select_mode(self, mode: int):
+    def _select_mode(self, mode: int) -> None:
         """Store selected mode and move on."""
 
         self.game_mode = mode
         self.stack.setCurrentWidget(self.setup_page)
 
-    def _handle_setup_continue(self):
+    def _handle_setup_continue(self) -> None:
         """Handle choosing who starts if needed."""
 
         if self.game_mode == PVE:
@@ -586,12 +587,11 @@ class MainWindow(QMainWindow):
 
         self._start_game()
 
-    def _select_starter(self, human_colour: int):
+    def _select_starter(self, human_colour: int) -> None:
         """Store human colour for PVE."""
 
         self.human_colour = human_colour
         self._start_game()
-
 
     def _is_ai_turn(self) -> bool:
         """Check whether the AI should make its move."""
@@ -602,8 +602,8 @@ class MainWindow(QMainWindow):
             and self.game.state.current_player != self.human_colour
         )
 
-    def _play_ai_move(self):
-        """Lets the AI play its move."""
+    def _play_ai_move(self) -> None:
+        """Let the AI play its move."""
 
         if self.stack.currentWidget() != self.game_page:
             return
@@ -620,8 +620,7 @@ class MainWindow(QMainWindow):
         self.board_widget.update_state(self.game.state)
         self._refresh_labels()
 
-
-    def _open_history(self):
+    def _open_history(self) -> None:
         """Populate the game history screen."""
 
         matches = list(reversed(load_history()))
@@ -645,14 +644,16 @@ class MainWindow(QMainWindow):
 
         self.stack.setCurrentWidget(self.history_page)
 
-
-    def _handle_clear_history(self):
+    def _handle_clear_history(self) -> None:
         """Clear saved history."""
 
         clear_history()
         self.history_table.setRowCount(0)
 
-    def _load_settings_into_controls(self, settings: dict[str, object]):
+    def _load_settings_into_controls(
+            self,
+            settings: dict[str, object]
+    ) -> None:
         """Load settings from a dictionary."""
 
         self.komi_spinbox.setValue(float(settings["komi"]))
@@ -666,13 +667,13 @@ class MainWindow(QMainWindow):
         for key, checkbox in self.toggle_checkboxes.items():
             checkbox.setChecked(bool(settings[key]))
 
-    def _open_settings(self):
+    def _open_settings(self) -> None:
         """Update to match settings and show settings page."""
 
         self._load_settings_into_controls(self.settings)
         self.stack.setCurrentWidget(self.settings_page)
 
-    def _save_settings(self):
+    def _save_settings(self) -> None:
         """Save current settings and apply them."""
 
         updated_settings: dict[str, object] = {
@@ -697,7 +698,7 @@ class MainWindow(QMainWindow):
         )
         return len(self.game.history) > min_history
 
-    def closeEvent(self, event: QCloseEvent):
+    def closeEvent(self, event: QCloseEvent) -> None:
         """Auto-save an unfinished game."""
 
         self.ai_timer.stop()

@@ -34,6 +34,7 @@ from src.constants import (
 )
 from src.settings import BOARD_THEMES, DEFAULT_SETTINGS
 
+
 class BoardWidget(QWidget):
     """Widget responsible for drawing the board."""
     
@@ -79,7 +80,7 @@ class BoardWidget(QWidget):
         y = origin_y + row * cell_size
         return x, y
 
-    def _pixel_to_grid(self, x: float, y:float) -> Optional[tuple[int, int]]:
+    def _pixel_to_grid(self, x: float, y: float) -> Optional[tuple[int, int]]:
         """Convert coordinates to postition."""
 
         board_size = self.state.board.size
