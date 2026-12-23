@@ -1,5 +1,7 @@
 """Custom Qt widget for rendering the board."""
 
+import math
+import random
 from typing import Optional
 
 from PyQt6.QtWidgets import QWidget
@@ -17,7 +19,11 @@ from PyQt6.QtGui import (
     QPaintEvent,
     QPen,
     QMouseEvent,
-    QFont
+    QFont,
+
+    QPainterPath,
+    QPixmap,
+    QRadialGradient
 )
 
 from src.engine.game_state import GameState
@@ -48,6 +54,10 @@ class BoardWidget(QWidget):
         
         self.hover_position: Optional[tuple[int, int]] = None
         self.setMouseTracking(True)
+
+        self.current_theme_key = str(self.settings["theme"])
+        self._board_texture: Optional[QPixmap] = None
+        self._texture_cache_key: Optional[tuple[str, int, int]] = None
 
     def _board_geometry(self) -> tuple[float, float, float]:
         """Return grid origin and spacing."""
@@ -143,9 +153,19 @@ class BoardWidget(QWidget):
             grid_span + 2 * padding,
             grid_span + 2 * padding
         )
-        painter.fillRect(board_rect, QColor(self.current_theme["board"]))
+        texture_rect = board_rect.toRect()
+        if texture_rect.width() > 0 and texture_rect.height() > 0:
+            board_texture = self._get_board_texture(
+                texture_rect.width(),
+                texture_rect.height()
+            )
+            painter.drawPixmap(texture_rect, board_texture)
+
         painter.setPen(QPen(QColor(self.current_theme["border"]), 3))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(board_rect.adjusted(1.5, 1.5, -1.5, -1.5))
+        painter.setPen(QPen(QColor(255, 255, 255, 45), 1))
+        painter.drawRect(board_rect.adjusted(3.5, 3.5, -3.5, -3.5))
 
         # grid lines
         painter.setPen(QPen(QColor(self.current_theme["grid"]), 1.5))
@@ -245,6 +265,11 @@ class BoardWidget(QWidget):
         white_fill = QColor(self.current_theme["white_stone"])
         white_outline = white_fill.darker(165)
 
+        shadow_offset_x = cell_size * 0.05
+        shadow_offset_y = cell_size * 0.06
+        shadow_radius = stone_radius * 1.01
+        shadow_color = QColor(0, 0, 0, 75)
+
         for row in range(board_size):
             for col in range(board_size):
                 cell = self.state.board.grid[row][col]
@@ -252,14 +277,45 @@ class BoardWidget(QWidget):
                     continue
 
                 px, py = self._grid_to_pixel(row, col)
-                if cell == BLACK:
-                    painter.setPen(QPen(black_outline, 1))
-                    painter.setBrush(QBrush(black_fill))
-                else:
-                    painter.setPen(QPen(white_outline, 1))
-                    painter.setBrush(QBrush(white_fill))
 
-                painter.drawEllipse(QPointF(px, py), stone_radius, stone_radius)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QBrush(shadow_color))
+                painter.drawEllipse(
+                    QPointF(px + shadow_offset_x, py + shadow_offset_y),
+                    shadow_radius,
+                    shadow_radius
+                )
+
+                highlight_x = px - stone_radius * 0.3
+                highlight_y = py - stone_radius * 0.3
+
+                if cell == BLACK:
+                    gradient = QRadialGradient(
+                        highlight_x,
+                        highlight_y,
+                        stone_radius * 1.15
+                    )
+                    gradient.setColorAt(0.0, black_fill.lighter(300))
+                    gradient.setColorAt(0.55, black_fill)
+                    gradient.setColorAt(1.0, black_fill.darker(140))
+                    painter.setPen(QPen(black_outline, 0.9))
+                else:
+                    gradient = QRadialGradient(
+                        highlight_x,
+                        highlight_y,
+                        stone_radius * 1.15
+                    )
+                    gradient.setColorAt(0.0, QColor(255, 255, 255))
+                    gradient.setColorAt(0.65, white_fill)
+                    gradient.setColorAt(1.0, white_fill.darker(140))
+                    painter.setPen(QPen(white_outline, 0.9))
+
+                painter.setBrush(QBrush(gradient))
+                painter.drawEllipse(
+                    QPointF(px, py),
+                    stone_radius,
+                    stone_radius
+                )
 
                 if last_move == (row, col) and show_last_move:
                     painter.setPen(QPen(QColor(72, 209, 204), 2))
@@ -275,9 +331,12 @@ class BoardWidget(QWidget):
 
         self.settings = dict(settings)
         theme_key = str(self.settings.get("theme", "classic_wood"))
-        self.current_theme = BOARD_THEMES.get(
-            theme_key, BOARD_THEMES["classic_wood"]
+        self.current_theme_key = (
+            theme_key if theme_key in BOARD_THEMES else "classic_wood"
         )
+        self.current_theme = BOARD_THEMES[self.current_theme_key]
+        self._board_texture = None
+        self._texture_cache_key = None
         self.update()
 
     def _explore_territory_region(
@@ -371,7 +430,9 @@ class BoardWidget(QWidget):
         label_box = cell_size * 0.7
 
         font = QFont()
+        font.setFamilies(["Book Antiqua", "Palantino Linotype", "Georgia", "Serif"])
         font.setPointSize(max(7, int(cell_size * 0.3)))
+        font.setBold(True)
         painter.setFont(font)
         painter.setPen(QPen(QColor(self.current_theme["coord"])))
 
@@ -401,3 +462,97 @@ class BoardWidget(QWidget):
                 painter.drawText(
                     text_rect, Qt.AlignmentFlag.AlignCenter, row_text
                 )
+
+    def _get_board_texture(self, width: int, height: int) -> QPixmap:
+        """Build a procedural texture."""
+
+        cache_key = (self.current_theme_key, width, height)
+        if (
+            self._texture_cache_key == cache_key
+            and self._board_texture is not None
+        ):
+            return self._board_texture
+
+        texture = QPixmap(width, height)
+        texture.fill(QColor(self.current_theme["board"]))
+
+        texture_painter = QPainter(texture)
+        texture_painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        generator = random.Random(42)
+
+        if self.current_theme_key == "slate":
+            # stone speckles
+            texture_painter.setPen(Qt.PenStyle.NoPen)
+            speckle_count = min(2200, (width * height) // 180)
+            for _ in range(speckle_count):
+                dot_x = generator.uniform(0, width)
+                dot_y = generator.uniform(0, height)
+                dot_size = generator.uniform(0.8, 2.2)
+                if generator.random() < 0.5:
+                    speckle_color = QColor(
+                        255,
+                        255,
+                        255,
+                        generator.randint(1, 16)
+                    )
+                else:
+                    speckle_color = QColor(
+                        0,
+                        0,
+                        0,
+                        generator.randint(10, 26)
+                    )
+                texture_painter.setBrush(QBrush(speckle_color))
+                texture_painter.drawEllipse(
+                    QPointF(dot_x, dot_y),
+                    dot_size,
+                    dot_size
+                )
+        else:
+            # wavy wood line
+            row_y = 0.0
+            while row_y < height:
+                if generator.random() < 0.65:
+                    grain_color = QColor(
+                        45,
+                        24,
+                        8,
+                        generator.randint(9, 24)
+                    )
+                else:
+                    grain_color = QColor(
+                        255,
+                        242,
+                        212,
+                        generator.randint(6, 15)
+                    )
+
+                pen_width = generator.uniform(0.8, 2.6)
+                texture_painter.setPen(QPen(grain_color, pen_width))
+                texture_painter.setBrush(Qt.BrushStyle.NoBrush)
+
+                amplitude = generator.uniform(1.5, 4.5)
+                frequency = generator.uniform(0.004, 0.011)
+                phase = generator.uniform(0.0, math.tau)
+                drift = generator.uniform(-0.012, 0.012)
+
+                path = QPainterPath()
+                path.moveTo(0.0, row_y)
+                pos_x = 0.0
+                while pos_x <= width + 24:
+                    wave_y = (
+                        row_y
+                        + math.sin(pos_x * frequency * phase) * amplitude
+                        + pos_x * drift
+                    )
+                    path.lineTo(pos_x, wave_y)
+                    pos_x += 24.0
+
+                texture_painter.drawPath(path)
+                row_y += generator.uniform(2.5, 6.0)
+
+        texture_painter.end()
+        self._board_texture = texture
+        self._texture_cache_key = cache_key
+        return texture

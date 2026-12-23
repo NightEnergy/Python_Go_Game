@@ -75,7 +75,7 @@ class TestRedo(unittest.TestCase):
         self.assertEqual(game.state.consecutive_passes, 2)
 
     def test_play_move_clears_redo(self):
-        """Verify playing a move discards redo."""
+        """Verify playing a move discards red   o."""
 
         game = Game(9)
         game.play_move(1, 1)
