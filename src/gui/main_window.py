@@ -54,7 +54,6 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         """Initialize the game engine and the UI."""
-
         super().__init__()
         self.setWindowTitle("Go Game")
         self.resize(750, 550)
@@ -82,7 +81,7 @@ class MainWindow(QMainWindow):
         self.history_page = self._build_history_page()
         self.settings_page = self._build_settings_page()
         self.board_widget.apply_settings(self.settings)
-        
+
         self.stack.addWidget(self.menu_page)
         self.stack.addWidget(self.game_page)
         self.stack.addWidget(self.mode_page)
@@ -95,7 +94,6 @@ class MainWindow(QMainWindow):
 
     def _default_menu(self) -> tuple[QWidget, QVBoxLayout]:
         """Create a default page and layout used in menus."""
-        
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -105,7 +103,6 @@ class MainWindow(QMainWindow):
 
     def _build_menu_page(self) -> QWidget:
         """Create the main menu screen."""
-
         page, layout = self._default_menu()
 
         title = QLabel("Go")
@@ -139,7 +136,6 @@ class MainWindow(QMainWindow):
 
     def _build_mode_page(self) -> QWidget:
         """Create Game Mode Selection."""
-        
         page, layout = self._default_menu()
 
         mode_label = QLabel("Select Game Mode:")
@@ -162,7 +158,6 @@ class MainWindow(QMainWindow):
 
     def _build_setup_page(self) -> QWidget:
         """Create the board size screen."""
-
         page, layout = self._default_menu()
 
         size_label = QLabel("Select Board Size:")
@@ -188,7 +183,6 @@ class MainWindow(QMainWindow):
 
     def _build_starter_page(self) -> QWidget:
         """Create the "who starts" page for PVE."""
-
         page, layout = self._default_menu()
 
         starter_label = QLabel("Choose Who Starts:")
@@ -213,7 +207,6 @@ class MainWindow(QMainWindow):
 
     def _build_game_page(self) -> QWidget:
         """Create the game screen with the board."""
-
         page = QWidget()
         main_layout = QHBoxLayout(page)
 
@@ -236,7 +229,7 @@ class MainWindow(QMainWindow):
         self.pass_button = QPushButton("Pass")
         self.pass_button.clicked.connect(self._handle_pass)
         side_panel.addWidget(self.pass_button)
-        
+
         self.undo_button = QPushButton("Undo")
         self.undo_button.clicked.connect(self._handle_undo)
         side_panel.addWidget(self.undo_button)
@@ -244,7 +237,7 @@ class MainWindow(QMainWindow):
         self.redo_button = QPushButton("Redo")
         self.redo_button.clicked.connect(self._handle_redo)
         side_panel.addWidget(self.redo_button)
-        
+
         side_panel.addStretch()
 
         self.menu_button = QPushButton("Main Menu")
@@ -256,7 +249,6 @@ class MainWindow(QMainWindow):
 
     def _build_history_page(self) -> QWidget:
         """Create the history screen."""
-
         page, layout = self._default_menu()
 
         title = QLabel("Game History")
@@ -287,7 +279,6 @@ class MainWindow(QMainWindow):
 
     def _build_settings_page(self) -> QWidget:
         """Create the settings screen."""
-
         page, layout = self._default_menu()
 
         title = QLabel("Settings")
@@ -347,7 +338,6 @@ class MainWindow(QMainWindow):
 
     def _refresh_labels(self) -> None:
         """Synchronize the sidebar."""
-
         player = (
             "Black" if self.game.state.current_player == BLACK else "White"
         )
@@ -374,7 +364,7 @@ class MainWindow(QMainWindow):
                 winner = "Black"
                 result_line = "Winner: Black"
             elif white_score > black_score:
-                winner = "Black"
+                winner = "White"
                 result_line = "Winner: White"
             else:
                 winner = "Draw"
@@ -413,7 +403,6 @@ class MainWindow(QMainWindow):
 
     def _handle_intersection_click(self, row: int, col: int) -> None:
         """Attempt to place stone on click."""
-
         if self._is_ai_turn():
             return
 
@@ -430,7 +419,6 @@ class MainWindow(QMainWindow):
 
     def _handle_pass(self) -> None:
         """Attempt to pass the turn."""
-
         try:
             self.game.pass_turn()
         except RuntimeError:
@@ -444,8 +432,8 @@ class MainWindow(QMainWindow):
 
     def _handle_undo(self) -> None:
         """Attempt to undo last move."""
-
         self.ai_timer.stop()
+
         was_game_over = self.game.is_game_over()
 
         if self.game_mode == PVP:
@@ -461,7 +449,11 @@ class MainWindow(QMainWindow):
                 self.game.undo()
                 self.game.undo()
 
-        if was_game_over and not self.game.is_game_over() and self.game_recorded:
+        if (
+            was_game_over
+            and not self.game.is_game_over()
+            and self.game_recorded
+        ):
             remove_last_match()
             self.game_recorded = False
 
@@ -470,7 +462,6 @@ class MainWindow(QMainWindow):
 
     def _handle_redo(self) -> None:
         """Attempt to redo last undone move."""
-
         self.ai_timer.stop()
 
         if self.game_mode == PVP:
@@ -494,7 +485,6 @@ class MainWindow(QMainWindow):
 
     def _start_game(self) -> None:
         """Start a new game."""
-
         self.ai_timer.stop()
         self.game_recorded = False
         clear_saved_game()
@@ -511,7 +501,6 @@ class MainWindow(QMainWindow):
 
     def _resume_game(self) -> None:
         """Load the saved active game."""
-
         self.ai_timer.stop()
 
         loaded = load_active_game()
@@ -536,7 +525,6 @@ class MainWindow(QMainWindow):
 
     def _return_to_menu(self) -> None:
         """Switch to menu screen."""
-
         if (
             self.stack.currentWidget() == self.game_page
             and not self.game.is_game_over()
@@ -546,7 +534,7 @@ class MainWindow(QMainWindow):
             dialogue.setWindowTitle("Leave Game")
             dialogue.setText("Save current game?")
             save_button = dialogue.addButton(
-                "Save & Leave", QMessageBox.ButtonRole.AcceptRole
+                "Save && Leave", QMessageBox.ButtonRole.AcceptRole
             )
             discard_button = dialogue.addButton(
                 "Leave", QMessageBox.ButtonRole.DestructiveRole
@@ -560,7 +548,7 @@ class MainWindow(QMainWindow):
                     self.game,
                     self.game_mode,
                     self.human_colour
-                    )
+                )
             elif clicked == discard_button:
                 clear_saved_game()
             else:
@@ -574,13 +562,11 @@ class MainWindow(QMainWindow):
 
     def _select_mode(self, mode: int) -> None:
         """Store selected mode and move on."""
-
         self.game_mode = mode
         self.stack.setCurrentWidget(self.setup_page)
 
     def _handle_setup_continue(self) -> None:
         """Handle choosing who starts if needed."""
-
         if self.game_mode == PVE:
             self.stack.setCurrentWidget(self.starter_page)
             return
@@ -589,13 +575,11 @@ class MainWindow(QMainWindow):
 
     def _select_starter(self, human_colour: int) -> None:
         """Store human colour for PVE."""
-
         self.human_colour = human_colour
         self._start_game()
 
     def _is_ai_turn(self) -> bool:
         """Check whether the AI should make its move."""
-
         return (
             self.game_mode == PVE
             and not self.game.is_game_over()
@@ -604,7 +588,6 @@ class MainWindow(QMainWindow):
 
     def _play_ai_move(self) -> None:
         """Let the AI play its move."""
-
         if self.stack.currentWidget() != self.game_page:
             return
         if not self._is_ai_turn():
@@ -622,7 +605,6 @@ class MainWindow(QMainWindow):
 
     def _open_history(self) -> None:
         """Populate the game history screen."""
-
         matches = list(reversed(load_history()))
         self.history_table.setRowCount(len(matches))
 
@@ -646,7 +628,6 @@ class MainWindow(QMainWindow):
 
     def _handle_clear_history(self) -> None:
         """Clear saved history."""
-
         clear_history()
         self.history_table.setRowCount(0)
 
@@ -655,7 +636,6 @@ class MainWindow(QMainWindow):
             settings: dict[str, object]
     ) -> None:
         """Load settings from a dictionary."""
-
         self.komi_spinbox.setValue(float(settings["komi"]))
 
         theme_index = self.theme_selector.findData(settings["theme"])
@@ -669,13 +649,11 @@ class MainWindow(QMainWindow):
 
     def _open_settings(self) -> None:
         """Update to match settings and show settings page."""
-
         self._load_settings_into_controls(self.settings)
         self.stack.setCurrentWidget(self.settings_page)
 
     def _save_settings(self) -> None:
         """Save current settings and apply them."""
-
         updated_settings: dict[str, object] = {
             "komi": self.komi_spinbox.value(),
             "theme": self.theme_selector.currentData(),
@@ -690,8 +668,7 @@ class MainWindow(QMainWindow):
         self._return_to_menu()
 
     def _has_player_moves(self) -> bool:
-        """Check wether a human move has been made."""
-
+        """Check whether a human move has been made."""
         min_history = (
             2 if (self.game_mode == PVE and self.human_colour == WHITE)
             else 1
@@ -700,7 +677,6 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         """Auto-save an unfinished game."""
-
         self.ai_timer.stop()
         if (
             self.stack.currentWidget() == self.game_page

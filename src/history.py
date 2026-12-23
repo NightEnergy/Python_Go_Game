@@ -2,14 +2,12 @@
 
 import json
 from datetime import datetime
-from pathlib import Path
 
 from src.constants import HISTORY_FILE
 
 
 def load_history() -> list[dict]:
     """Return all recorded matches."""
-
     if not HISTORY_FILE.exists():
         return []
 
@@ -28,9 +26,8 @@ def save_match(
         white_score: float,
         winner: str,
         moves: int
-):
+) -> None:
     """Append a finished match to the history file."""
-
     matches = load_history()
     entry = {
         "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -45,9 +42,8 @@ def save_match(
     HISTORY_FILE.write_text(json.dumps(matches, indent=2), encoding="utf-8")
 
 
-def remove_last_match():
+def remove_last_match() -> None:
     """Remove the last match, used if using undo after game over."""
-
     matches = load_history()
     if not matches:
         return
@@ -56,7 +52,6 @@ def remove_last_match():
     HISTORY_FILE.write_text(json.dumps(matches, indent=2), encoding="utf-8")
 
 
-def clear_history():
+def clear_history() -> None:
     """Delete all recorded match entries."""
-
     HISTORY_FILE.write_text("[]", encoding="utf-8")

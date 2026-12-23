@@ -31,10 +31,9 @@ A desktop Go (Baduk / Weiqi) application built with Python and PyQt6. Supports l
 ## Installation
 
 ```bash
-git clone [https://github.com/NightEnergy/Python_Go_Game.git](https://github.com/NightEnergy/Python_Go_Game.git)
+git clone https://github.com/NightEnergy/Python_Go_Game.git
 cd Python_Go_Game
 pip install -r requirements.txt
-pip install PyQt6
 ```
 
 ## Running the Game

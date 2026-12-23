@@ -1,1 +1,0 @@
-For Phase 2 I thought I had to integrate the whole GUI with every game action and statistic. I did not check that they had to be done for Phase 3, 5 and 6. It was a mistake on my part, sorry.

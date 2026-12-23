@@ -11,31 +11,34 @@ from src.engine.game_state import GameState
 class TestRandomAI(unittest.TestCase):
     """Verify move selection and pass behaviour."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Prepare a RandomAI."""
-
         self.ai = RandomAI()
 
-    def _fill_board(self, game: Game, color: int):
+    def _fill_board(self, game: Game, color: int) -> None:
+        """Fill the board."""
         board_size = game.state.board.size
         for row in range(board_size):
             for col in range(board_size):
                 game.state.board.grid[row][col] = color
 
-    def test_legal_move(self):
+    def test_legal_move(self) -> None:
         """Verify AI picking legal moves."""
-
         game = Game(9)
 
         chosen_move = self.ai.choose_move(game.state)
 
         self.assertIsNotNone(chosen_move)
         assert chosen_move is not None
-        self.assertTrue(game.state.is_legal_move(chosen_move[0], chosen_move[1]))
+        self.assertTrue(
+            game.state.is_legal_move(
+                chosen_move[0],
+                chosen_move[1]
+            )
+        )
 
-    def test_last_piece_capture(self):
+    def test_last_piece_capture(self) -> None:
         """Verify that on a full board with an empty spot it captures."""
-
         game = Game(9)
         self._fill_board(game, WHITE)
         game.state.board.grid[0][0] = EMPTY
@@ -46,9 +49,8 @@ class TestRandomAI(unittest.TestCase):
 
         self.assertEqual(chosen_move, (0, 0))
 
-    def test_pass_full_board(self):
+    def test_pass_full_board(self) -> None:
         """Verify AI passing on a full board."""
-
         game = Game(9)
         self._fill_board(game, WHITE)
 
@@ -58,9 +60,8 @@ class TestRandomAI(unittest.TestCase):
 
         self.assertIsNone(chosen_move)
 
-    def test_suicide(self):
+    def test_suicide(self) -> None:
         """Verify AI passing when no legal moves exist."""
-
         game = Game(9)
         self._fill_board(game, WHITE)
         game.state.board.grid[0][0] = EMPTY

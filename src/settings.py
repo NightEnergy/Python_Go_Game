@@ -1,7 +1,6 @@
 """Persistent configuration and board themes."""
 
 import json
-from pathlib import Path
 
 from src.constants import DEFAULT_KOMI, SETTINGS_FILE
 
@@ -58,7 +57,7 @@ DEFAULT_SETTINGS: dict[str, object] = {
     "show_star_points": True,
     "show_last_move": True,
     "show_hover_preview": True,
-    "show_legal_moves": False,
+    "show_legal_moves": True,
     "show_territory": True
 }
 
@@ -74,7 +73,6 @@ TOGGLE_KEYS = (
 
 def load_settings() -> dict[str, object]:
     """Load saved settings."""
-
     settings = dict(DEFAULT_SETTINGS)
     if not SETTINGS_FILE.exists():
         return settings
@@ -107,7 +105,6 @@ def load_settings() -> dict[str, object]:
     return settings
 
 
-def save_settings(settings: dict[str, object]):
+def save_settings(settings: dict[str, object]) -> None:
     """Write settings on disk."""
-
     SETTINGS_FILE.write_text(json.dumps(settings, indent=2), encoding="utf-8")

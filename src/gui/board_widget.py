@@ -28,7 +28,7 @@ from PyQt6.QtGui import (
 
 from src.engine.game_state import GameState
 from src.constants import (
-    BLACK, EMPTY, WHITE, 
+    BLACK, EMPTY, WHITE,
     BOARD_MARGIN_FACTOR,
     COLUMN_LABELS
 )
@@ -37,7 +37,7 @@ from src.settings import BOARD_THEMES, DEFAULT_SETTINGS
 
 class BoardWidget(QWidget):
     """Widget responsible for drawing the board."""
-    
+
     intersection_clicked = pyqtSignal(int, int)
 
     def __init__(
@@ -45,14 +45,13 @@ class BoardWidget(QWidget):
             state: GameState,
             parent: Optional[QWidget] = None,) -> None:
         """Initialize the board widget."""
-
         super().__init__(parent)
         self.state = state
         self.setMinimumSize(500, 500)
 
         self.settings = dict(DEFAULT_SETTINGS)
         self.current_theme = BOARD_THEMES[str(self.settings["theme"])]
-        
+
         self.hover_position: Optional[tuple[int, int]] = None
         self.setMouseTracking(True)
 
@@ -62,7 +61,6 @@ class BoardWidget(QWidget):
 
     def _board_geometry(self) -> tuple[float, float, float]:
         """Return grid origin and spacing."""
-
         board_size = self.state.board.size
         side = float(min(self.width(), self.height()))
         cell_size = side / (board_size - 1 + 2 * BOARD_MARGIN_FACTOR)
@@ -74,15 +72,13 @@ class BoardWidget(QWidget):
 
     def _grid_to_pixel(self, row: int, col: int) -> tuple[float, float]:
         """Convert a position to screen coordinates."""
-
         origin_x, origin_y, cell_size = self._board_geometry()
         x = origin_x + col * cell_size
         y = origin_y + row * cell_size
         return x, y
 
     def _pixel_to_grid(self, x: float, y: float) -> Optional[tuple[int, int]]:
-        """Convert coordinates to postition."""
-
+        """Convert coordinates to position."""
         board_size = self.state.board.size
         origin_x, origin_y, cell_size = self._board_geometry()
 
@@ -101,27 +97,25 @@ class BoardWidget(QWidget):
 
     def _star_points(self) -> list[tuple[int, int]]:
         """Return handicap stone coordinates."""
-
         size = self.state.board.size
         if size == 9:
             return [(2, 2), (2, 6), (4, 4), (6, 2), (6, 6)]
         if size == 13:
             return [(3, 3), (3, 9), (6, 6), (9, 3), (9, 9)]
         if size == 19:
-            return [(3, 3), 
-                    (3, 9), 
-                    (3, 15), 
-                    (9, 3), 
-                    (9, 9), 
-                    (9, 15), 
-                    (15, 3), 
-                    (15, 9), 
+            return [(3, 3),
+                    (3, 9),
+                    (3, 15),
+                    (9, 3),
+                    (9, 9),
+                    (9, 15),
+                    (15, 3),
+                    (15, 9),
                     (15, 15)]
         return []
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         """Check when the mouse is pressed."""
-
         if event.button() != Qt.MouseButton.LeftButton:
             return
 
@@ -132,13 +126,11 @@ class BoardWidget(QWidget):
 
     def update_state(self, state: GameState) -> None:
         """Replace the current game state."""
-
         self.state = state
         self.update()
 
     def paintEvent(self, event: QPaintEvent) -> None:
         """Draw the board."""
-
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
@@ -327,9 +319,8 @@ class BoardWidget(QWidget):
                         stone_radius * 0.4
                     )
 
-    def apply_settings(self, settings: dict[str, object]):
+    def apply_settings(self, settings: dict[str, object]) -> None:
         """Update visual settings."""
-
         self.settings = dict(settings)
         theme_key = str(self.settings.get("theme", "classic_wood"))
         self.current_theme_key = (
@@ -347,9 +338,8 @@ class BoardWidget(QWidget):
         visited: set[tuple[int, int]],
         borders: set[int],
         region: list[tuple[int, int]]
-    ):
+    ) -> None:
         """Recursively collect connected empty cells and border."""
-
         board = self.state.board
         if not (0 <= row < board.size and 0 <= col < board.size):
             return
@@ -371,7 +361,6 @@ class BoardWidget(QWidget):
 
     def _compute_territory_map(self) -> dict[tuple[int, int], int]:
         """Map of each player's territory."""
-
         board = self.state.board
         visited: set[tuple[int, int]] = set()
         territory_map: dict[tuple[int, int], int] = {}
@@ -399,9 +388,8 @@ class BoardWidget(QWidget):
 
         return territory_map
 
-    def mouseMoveEvent(self, event: QMouseEvent):
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
         """Track the hovered position."""
-
         position = event.position()
         new_hover = self._pixel_to_grid(position.x(), position.y())
         if new_hover != self.hover_position:
@@ -409,9 +397,8 @@ class BoardWidget(QWidget):
             if self.settings.get("show_hover_preview", True):
                 self.update()
 
-    def leaveEvent(self, event: Optional[QEvent]):
+    def leaveEvent(self, event: Optional[QEvent]) -> None:
         """Clear hover preview."""
-
         if self.hover_position is not None:
             self.hover_position = None
             self.update()
@@ -423,15 +410,19 @@ class BoardWidget(QWidget):
         origin_y: float,
         cell_size: float,
         board_size: int
-    ):
+    ) -> None:
         """Draw column letters and row numbers."""
-
         grid_span = (board_size - 1) * cell_size
         offset = cell_size * 0.85
         label_box = cell_size * 0.7
 
         font = QFont()
-        font.setFamilies(["Book Antiqua", "Palantino Linotype", "Georgia", "Serif"])
+        font.setFamilies([
+            "Book Antiqua",
+            "Palatino Linotype",
+            "Georgia",
+            "Serif"
+        ])
         font.setPointSize(max(7, int(cell_size * 0.3)))
         font.setBold(True)
         painter.setFont(font)
@@ -466,7 +457,6 @@ class BoardWidget(QWidget):
 
     def _get_board_texture(self, width: int, height: int) -> QPixmap:
         """Build a procedural texture."""
-
         cache_key = (self.current_theme_key, width, height)
         if (
             self._texture_cache_key == cache_key
@@ -544,7 +534,7 @@ class BoardWidget(QWidget):
                 while pos_x <= width + 24:
                     wave_y = (
                         row_y
-                        + math.sin(pos_x * frequency * phase) * amplitude
+                        + math.sin(pos_x * frequency + phase) * amplitude
                         + pos_x * drift
                     )
                     path.lineTo(pos_x, wave_y)

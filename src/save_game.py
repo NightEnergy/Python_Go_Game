@@ -1,7 +1,6 @@
 """Persistent storage for an in-progress game."""
 
 import json
-from pathlib import Path
 from typing import Optional
 
 from src.constants import BLACK, WHITE, PVE, PVP, SAVE_FILE
@@ -10,24 +9,21 @@ from src.engine.game import Game
 
 def has_saved_game() -> bool:
     """Check if a saved game exists."""
-
     return SAVE_FILE.exists()
 
 
-def save_active_game(game: Game, game_mode: int, human_colour: int):
+def save_active_game(game: Game, game_mode: int, human_colour: int) -> None:
     """Save the current game on disk."""
-
     payload = {
         "game_mode": game_mode,
         "human_colour": human_colour,
         "game": game.to_dict()
     }
-    SAVE_FILE.write_text(json.dumps(payload), encoding="utf=8")
+    SAVE_FILE.write_text(json.dumps(payload), encoding="utf-8")
 
 
 def load_active_game() -> Optional[tuple[Game, int, int]]:
     """Load a saved game."""
-
     if not SAVE_FILE.exists():
         return None
 
@@ -48,8 +44,7 @@ def load_active_game() -> Optional[tuple[Game, int, int]]:
     return game, game_mode, human_colour
 
 
-def clear_saved_game():
+def clear_saved_game() -> None:
     """Delete saved game file."""
-
     if SAVE_FILE.exists():
         SAVE_FILE.unlink()

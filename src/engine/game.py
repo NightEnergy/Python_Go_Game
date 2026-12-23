@@ -1,10 +1,10 @@
 """Description of the game and its functions."""
 
 from src.constants import (
-    EMPTY, 
+    EMPTY,
     BLACK,
-    WHITE, 
-    DEFAULT_BOARD_SIZE, 
+    WHITE,
+    DEFAULT_BOARD_SIZE,
     DEFAULT_KOMI
 )
 from src.engine.board import Board
@@ -14,9 +14,8 @@ from src.engine.game_state import GameState
 class Game:
     """A class to represent the current game."""
 
-    def __init__(self, board_size: int = DEFAULT_BOARD_SIZE):
+    def __init__(self, board_size: int = DEFAULT_BOARD_SIZE) -> None:
         """Initialize the game on an empty board."""
-
         board = Board(board_size)
         self.state = GameState(board)
         self.history = [self.state]
@@ -24,12 +23,10 @@ class Game:
 
     def is_game_over(self) -> bool:
         """Check if the game is over."""
-
         return self.state.is_game_over()
 
     def play_move(self, row: int, col: int) -> None:
         """Play a move."""
-
         if self.is_game_over():
             raise RuntimeError("Played move after the game is over.")
         self.state = self.state.apply_move(row, col)
@@ -38,7 +35,6 @@ class Game:
 
     def pass_turn(self) -> None:
         """Pass the turn."""
-
         if self.is_game_over():
             raise RuntimeError("Passed after the game is over.")
         self.state = self.state.apply_pass()
@@ -47,7 +43,6 @@ class Game:
 
     def undo(self) -> bool:
         """Undo the last move/pass."""
-
         if len(self.history) > 1:
             undone_state = self.history.pop()
             self.redo_stack.append(undone_state)
@@ -57,7 +52,6 @@ class Game:
 
     def redo(self) -> bool:
         """Redo the last undone move/pass."""
-
         if not self.redo_stack:
             return False
         next_state = self.redo_stack.pop()
@@ -67,12 +61,10 @@ class Game:
 
     def history_exists(self) -> bool:
         """Check if we have more than 1 state in history."""
-
         return len(self.history) > 1
 
     def can_redo(self) -> bool:
         """Check if there is a state to redo."""
-
         return len(self.redo_stack) > 0
 
     def _explore_territory(
@@ -83,7 +75,6 @@ class Game:
             borders: set[int]
     ) -> int:
         """Recursively count connected empty cells."""
-
         board = self.state.board
         if not (0 <= row < board.size and 0 <= col < board.size):
             return 0
@@ -103,10 +94,9 @@ class Game:
                 row + dr, col + dc, visited, borders
             )
         return count
-    
+
     def calculate_score(self, komi: float = DEFAULT_KOMI) -> dict[int, float]:
         """Calculate final score."""
-
         board = self.state.board
         visited = set()
         territory = {BLACK: 0, WHITE: 0}
@@ -133,7 +123,6 @@ class Game:
 
     def to_dict(self) -> dict[str, object]:
         """Serialize the game."""
-
         return {
             "board_size": self.state.board.size,
             "history": [state.to_dict() for state in self.history],
@@ -142,8 +131,7 @@ class Game:
 
     @classmethod
     def from_dict(cls, data: dict[str, object]) -> "Game":
-        """Rebuild a game from serialized."""
-
+        """Rebuild a game from serialized data."""
         raw_history = data["history"]
         raw_redo = data.get("redo_stack", [])
         if not raw_history:

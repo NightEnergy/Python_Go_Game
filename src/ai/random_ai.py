@@ -11,7 +11,6 @@ class RandomAI:
 
     def choose_move(self, state: GameState) -> Optional[tuple[int, int]]:
         """Return a random legal move."""
-
         board_size = state.board.size
         legal_moves: list[tuple[int, int]] = []
 

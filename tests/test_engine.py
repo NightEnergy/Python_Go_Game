@@ -6,7 +6,7 @@ from src.constants import BLACK, WHITE, EMPTY
 from src.engine.game import Game
 
 
-class TestGoEngine(unittest.TestCase): 
+class TestGoEngine(unittest.TestCase):
     """Test cases for engine."""
 
     def test_stone_placement_and_turn_switch(self) -> None:
@@ -20,7 +20,6 @@ class TestGoEngine(unittest.TestCase):
 
     def test_single_stone_capture(self) -> None:
         """Verify surroundings and remove on capture."""
-
         game = Game()
         game.play_move(0, 1)  # Black
         game.play_move(1, 1)  # White (target)
@@ -35,7 +34,6 @@ class TestGoEngine(unittest.TestCase):
 
     def test_suicide_move(self) -> None:
         """Verify zero-liberty spot."""
-
         game = Game()
         game.play_move(8, 8)
         game.play_move(0, 1)
@@ -48,7 +46,6 @@ class TestGoEngine(unittest.TestCase):
 
     def test_capture_overrides_suicide(self) -> None:
         """Verify capturing from a suicide spot."""
-
         game = Game()
         game.play_move(0, 2)
         game.play_move(0, 1)
@@ -65,7 +62,6 @@ class TestGoEngine(unittest.TestCase):
 
     def test_ko_rule(self) -> None:
         """Verify repeating board states."""
-
         game = Game()
         game.play_move(4, 4)
         game.play_move(4, 3)
@@ -88,7 +84,6 @@ class TestGoEngine(unittest.TestCase):
 
     def test_pass_and_undo(self) -> None:
         """Verify pass game over and undo."""
-
         game = Game()
         game.pass_turn()
         game.pass_turn()
@@ -103,7 +98,7 @@ class TestGoEngine(unittest.TestCase):
         game.undo()
         self.assertEqual(game.state.board.grid[1][1], EMPTY)
 
-    def test_undo(self):
+    def test_undo(self) -> None:
         """Verify undo and history."""
         game = Game(9)
 
@@ -116,7 +111,7 @@ class TestGoEngine(unittest.TestCase):
         self.assertTrue(game.undo())
         self.assertFalse(game.history_exists())
 
-    def test_undo_after_game_over(self):
+    def test_undo_after_game_over(self) -> None:
         """Verify undo after game over."""
         game = Game(9)
         game.pass_turn()
@@ -125,6 +120,7 @@ class TestGoEngine(unittest.TestCase):
 
         self.assertTrue(game.undo())
         self.assertFalse(game.is_game_over())
+
 
 if __name__ == "__main__":
     unittest.main()
